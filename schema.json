@@ -1,0 +1,25 @@
+{
+  "name": "Crane lift records",
+  "nodeTypes": {
+    "Lift": {
+      "description": "A recorded lifting operation.",
+      "properties": { "id": "string" }
+    },
+    "Observation": {
+      "description": "An observation assigned to a lifting operation.",
+      "properties": {
+        "id": "string",
+        "position": "integer",
+        "behaviour": "string"
+      }
+    },
+    "Source": {
+      "description": "The source of an observation.",
+      "properties": { "id": "string" }
+    }
+  },
+  "relationshipTypes": [
+    { "type": "HAS_OBSERVATION", "from": "Lift", "to": "Observation" },
+    { "type": "RECORDED_IN", "from": "Observation", "to": "Source" }
+  ]
+}
