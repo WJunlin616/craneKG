@@ -14,6 +14,7 @@ when either is absent.
 | `lift_record.cypher` | Parameterised query returning the ordered observations of one lift. |
 | `main.py` | Command-line entry point for validation, reasoning, import and retrieval. |
 | `neo4j_control.py` | Neo4j driver, session and transaction management. |
+| `hybrid_reasoning.py` | Cypher classification of neighbouring observations and Python assembly of a lift record. |
 
 ## Inspect a record offline
 
@@ -79,12 +80,59 @@ python main.py list --limit 10
 python main.py read lift-alpha
 ```
 
-Only `import` writes to the database. It validates the record first, imports
-one lift per transaction and rejects an existing lift ID. A conflicting
-source kind rolls back the entire import. Run imports with a single writer.
-The other database commands use read transactions.
+`import` validates and appends one lift per transaction. An existing lift ID
+is rejected; a conflicting source kind rolls back the entire transaction.
+`check`, `list` and `read` use read transactions. The `infer` command below
+requires write access even for a preview. Run imports with a single writer.
 
 The read command loads `lift_record.cypher` and binds `$liftId` as a parameter.
 It returns the load category, counts of total, labelled and sourced
 observations, and the ordered member list. A stored lift without members
 returns zero counts; an unknown lift ID is reported as not found.
+
+## Follow one lift from measurements to evidence
+
+With both Python dependencies installed and the four Neo4j environment
+variables set, run the command against a writable database of your choice:
+
+```shell
+python main.py infer
+```
+
+The eight synthetic observations contain hook load, slew position, trolley
+radius, hook height and a camera category. The load and motion channels use
+unitless steps. The first observation has no predecessor and no local label.
+The file includes the full Cypher text of Listing 1. At execution a run-key
+and node-label filter is inserted after its first MATCH, so the SET operates
+only on this run's observation pairs.
+
+Two observations illustrate the distinction between holding and travelling:
+
+| Observation | Preceding observation | Change while loaded | Local behaviour |
+| --- | --- | --- | --- |
+| f-3 | f-2 | No motion channel changes | loaded_hold |
+| f-4 | f-3 | Slew position changes | moving_loaded |
+
+Python pairs the pickup at f-2 with the release at f-5. Outside those
+anchors, it tests just the immediate neighbour: steady empty-hook motion
+and the same visible category are both required to include it as handling.
+The resulting record starts at f-1, ends at f-6 and spans five synthetic
+seconds. It contains six ordered observations. There is no short reversal
+to calibrate in this trace. An unmatched pickup does not produce a lift.
+
+In the output, `labelEvidence` gives the previous and current observation
+for each local comparison; boundary assignments also identify their anchor.
+`record.observations` is read back by `lift_record.cypher` before the
+transaction ends. The `relations` section uses `record_rules.pl` to relate
+the assigned labels to the observation positions and their source.
+
+Preview mode rolls back both the scratch frames and the projected record.
+To keep the record for subsequent queries, choose an unused lift ID:
+
+```shell
+python main.py infer --save-as lift-motion-a
+python main.py read lift-motion-a
+```
+
+Even in save mode, the scratch frames are rolled back. Only the validated
+lift, its member observations and their source links are retained.

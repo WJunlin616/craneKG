@@ -27,6 +27,10 @@ def built_in_record():
 
 def load_record(path):
     record = json.loads(path.read_text(encoding="utf-8-sig")) if path else built_in_record()
+    return validate_record(record)
+
+
+def validate_record(record):
     schema = json.loads((ROOT / "schema.json").read_text(encoding="utf-8"))
     errors = sorted(Draft202012Validator(schema).iter_errors(record), key=lambda e: e.json_path)
     if errors:
@@ -112,6 +116,9 @@ def main():
     imp.add_argument("file", type=Path)
     commands.add_parser("sample", help="Print the built-in record as input JSON.")
     commands.add_parser("check", help="Check access to the configured database.")
+    infer = commands.add_parser("infer", help="Infer behaviours and one lift from a synthetic trace.")
+    infer.add_argument("--save-as", metavar="LIFT_ID",
+                       help="Keep the inferred record under a new lift ID; otherwise roll back.")
     listing = commands.add_parser("list", help="List stored lift records.")
     listing.add_argument("--limit", type=int, default=20)
     lookup = commands.add_parser("read", help="Run the Cypher query for a stored lift.")
@@ -127,6 +134,9 @@ def main():
         with RecordStore.from_environment() as store:
             if args.command == "import":
                 result = store.import_lift(record)
+            elif args.command == "infer":
+                from hybrid_reasoning import infer_trace
+                result = infer_trace(store, args.save_as, validate_record, derive)
             elif args.command == "read":
                 result = store.read_lift(args.lift_id)
             elif args.command == "list":

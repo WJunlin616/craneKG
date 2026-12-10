@@ -51,16 +51,30 @@ class RecordStore:
             return session.execute_read(lambda tx: tx.run(query, limit=limit).data())
 
     def read_lift(self, lift_id):
-        query = Path(__file__).with_name("lift_record.cypher").read_text(encoding="utf-8")
         with self.driver.session(database=self.database) as session:
-            records = session.execute_read(
-                lambda tx: tx.run(query.strip().rstrip(";"), liftId=lift_id).data()
-            )
+            return session.execute_read(self._read, lift_id)
+
+    @staticmethod
+    def _read(tx, lift_id):
+        query = Path(__file__).with_name("lift_record.cypher").read_text(encoding="utf-8")
+        records = tx.run(query.strip().rstrip(";"), liftId=lift_id).data()
         if not records:
             raise ValueError(f"No CraneKG lift with id {lift_id!r}.")
         if len(records) != 1:
             raise ValueError("Multiple lift nodes share this id.")
         return records[0]
+
+    def write_and_read(self, record, *, persist=False):
+        """Read the new record in its own transaction; previews leave no stored data."""
+        with self.driver.session(database=self.database) as session:
+            with session.begin_transaction() as tx:
+                self._append(tx, record)
+                result = self._read(tx, record["lift"]["id"])
+                if persist:
+                    tx.commit()
+                else:
+                    tx.rollback()
+                return result
 
     def import_lift(self, record):
         """Append one validated record atomically. Use a single writer."""
