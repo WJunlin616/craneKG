@@ -1,25 +1,71 @@
 {
-  "name": "Crane lift records",
-  "nodeTypes": {
-    "Lift": {
-      "description": "A recorded lifting operation.",
-      "properties": { "id": "string" }
-    },
-    "Observation": {
-      "description": "An observation assigned to a lifting operation.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Crane lift record",
+  "description": "An operation record and the observations assigned to it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lift", "sources", "observations"],
+  "properties": {
+    "lift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
       "properties": {
-        "id": "string",
-        "position": "integer",
-        "behaviour": "string"
+        "id": { "$ref": "#/$defs/identifier" },
+        "loadCategory": { "$ref": "#/$defs/label" }
       }
     },
-    "Source": {
-      "description": "The source of an observation.",
-      "properties": { "id": "string" }
+    "sources": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/observation" }
     }
   },
-  "relationshipTypes": [
-    { "type": "HAS_OBSERVATION", "from": "Lift", "to": "Observation" },
-    { "type": "RECORDED_IN", "from": "Observation", "to": "Source" }
-  ]
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "label": { "type": "string", "pattern": "\\S" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "kind": { "$ref": "#/$defs/label" }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "position"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "position": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9223372036854775807,
+          "description": "Ordinal within the lift; positions need not be contiguous."
+        },
+        "behaviour": { "$ref": "#/$defs/label" },
+        "sourceId": { "$ref": "#/$defs/identifier" }
+      }
+    }
+  },
+  "x-propertyGraph": {
+    "scopeLabel": "CraneKG",
+    "nodeKeys": {
+      "Lift": ["id"],
+      "Observation": ["liftId", "id"],
+      "Source": ["id"]
+    },
+    "relationships": [
+      { "from": "Lift", "type": "HAS_OBSERVATION", "to": "Observation" },
+      { "from": "Observation", "type": "RECORDED_IN", "to": "Source" }
+    ]
+  }
 }
